@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "PublicSettings": {
+      "title": "PublicSettings",
+      "description": "Editable business contact, location, homepage copy, FAQ, and optional warranty note.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "whatsapp": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "address": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "landmark": { "type": "string", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 100 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "heroSubheading": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "hours": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "internationalNote": { "type": "string", "maxLength": 600 },
+        "warrantyNote": { "type": "string", "maxLength": 600 },
+        "faq": { "type": "array", "description": "Up to 20 FAQ items with question and answer strings." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessName",
+        "phone",
+        "whatsapp",
+        "address",
+        "tagline",
+        "heroHeadline",
+        "heroSubheading",
+        "hours",
+        "updatedAt"
+      ]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Repair or electrical service offered by Tinafix.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9-]+$" },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "pricingType": { "type": "string", "enum": ["free_quote", "from_price"] },
+        "fromPriceUsd": { "type": "number" },
+        "homeServiceAvailable": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "slug",
+        "category",
+        "description",
+        "pricingType",
+        "homeServiceAvailable",
+        "visible",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Gadget or electrical item listed for sale in the shop.",
+      "type": "object",
+      "properties": {
+        "modelName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "modelVersion": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "priceUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["Available", "Reserved", "Sold"] },
+        "condition": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "photoIds": { "type": "array", "description": "Up to 8 photo document IDs in /photos." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "modelName",
+        "modelVersion",
+        "category",
+        "priceUsd",
+        "status",
+        "condition",
+        "description",
+        "photoIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Photo": {
+      "title": "Photo",
+      "description": "Browser-compressed photo (<200 KB) stored as its own Firestore document.",
+      "type": "object",
+      "properties": {
+        "dataUrl": { "type": "string", "minLength": 20, "maxLength": 300000 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/webp", "image/png"] },
+        "sizeBytes": { "type": "number" },
+        "ownerCollection": { "type": "string", "enum": ["products", "repairRequests", "sellOffers"] },
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "dataUrl",
+        "mimeType",
+        "sizeBytes",
+        "ownerCollection",
+        "parentId",
+        "isPublic",
+        "createdAt"
+      ]
+    },
+    "RepairRequest": {
+      "title": "RepairRequest",
+      "description": "Private repair job record containing customer PII. Strictly admin-readable only.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "minLength": 16, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "deviceType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modelNumber": { "type": "string", "maxLength": 100 },
+        "problemDescription": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "photoIds": { "type": "array", "description": "Up to 4 photo document IDs in /photos." },
+        "preferredContact": { "type": "string", "enum": ["WhatsApp", "Call"] },
+        "serviceMethod": { "type": "string", "enum": ["Drop-off", "Free collection", "Home service", "Shipping from abroad"] },
+        "collectionAddress": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Received", "Assessing", "Quoted", "Approved", "Repairing", "Ready", "Delivered"] },
+        "quoteAmountUsd": { "type": "number" },
+        "quoteNote": { "type": "string", "maxLength": 500 },
+        "quoteDecision": { "type": "string", "enum": ["pending", "approved", "declined"] },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "expectedDate": { "type": "string", "maxLength": 40 },
+        "source": { "type": "string", "enum": ["web", "walk_in"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "customerName",
+        "whatsappNumber",
+        "country",
+        "deviceType",
+        "brand",
+        "modelNumber",
+        "problemDescription",
+        "photoIds",
+        "preferredContact",
+        "serviceMethod",
+        "collectionAddress",
+        "status",
+        "quoteNote",
+        "quoteDecision",
+        "internalNotes",
+        "expectedDate",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackingRecord": {
+      "title": "TrackingRecord",
+      "description": "PII-free public tracking document keyed by a long random tracking code.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "minLength": 16, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "deviceType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modelNumber": { "type": "string", "maxLength": 100 },
+        "serviceMethod": { "type": "string", "enum": ["Drop-off", "Free collection", "Home service", "Shipping from abroad"] },
+        "status": { "type": "string", "enum": ["Received", "Assessing", "Quoted", "Approved", "Repairing", "Ready", "Delivered"] },
+        "quoteAmountUsd": { "type": "number" },
+        "quoteNote": { "type": "string", "maxLength": 500 },
+        "quoteDecision": { "type": "string", "enum": ["pending", "approved", "declined"] },
+        "expectedDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "deviceType",
+        "brand",
+        "modelNumber",
+        "serviceMethod",
+        "status",
+        "quoteNote",
+        "quoteDecision",
+        "expectedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SellOffer": {
+      "title": "SellOffer",
+      "description": "Private customer submission to sell a device to Tinafix. Strictly admin-readable only.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "deviceType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modelName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "condition": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "askingPriceUsd": { "type": "number" },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "collectionAddress": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "preferredContact": { "type": "string", "enum": ["WhatsApp", "Call"] },
+        "photoIds": { "type": "array", "description": "Up to 4 photo document IDs in /photos." },
+        "status": { "type": "string", "enum": ["New", "Reviewed", "Accepted", "Declined"] },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerName",
+        "whatsappNumber",
+        "country",
+        "deviceType",
+        "brand",
+        "modelName",
+        "condition",
+        "askingPriceUsd",
+        "description",
+        "collectionAddress",
+        "preferredContact",
+        "photoIds",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Audit log of WhatsApp notifications sent or opened for repair jobs.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackingCode": { "type": "string", "minLength": 16, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "recipientNumber": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "channel": { "type": "string", "enum": ["whatsapp_cloud_api", "wa_me_manual"] },
+        "status": { "type": "string", "enum": ["sent", "failed", "manual_link_opened"] },
+        "templateName": { "type": "string", "maxLength": 120 },
+        "providerMessageId": { "type": "string", "maxLength": 200 },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "sentByEmail": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestId",
+        "trackingCode",
+        "recipientNumber",
+        "channel",
+        "status",
+        "templateName",
+        "providerMessageId",
+        "errorMessage",
+        "sentByEmail",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin UID entry for Firestore RBAC.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PublicSettings" },
+      "description": "Public business settings (singleton document ID 'public')."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Repair and installation services displayed publicly when visible is true."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Pre-owned and new devices listed for sale in the shop."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/Photo" },
+      "description": "Compressed base64 photo documents (<200 KB). Public readable only when isPublic is true and ownerCollection is products."
+    },
+    "/repairRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/RepairRequest" },
+      "description": "Customer repair submissions containing PII. Public create-only; admin read/write."
+    },
+    "/tracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/TrackingRecord" },
+      "description": "PII-free repair progress tracking record keyed by a cryptographically random tracking code."
+    },
+    "/sellOffers/{offerId}": {
+      "schema": { "$ref": "#/entities/SellOffer" },
+      "description": "Customer device trade-in/sell offers containing PII. Public create-only; admin read/write."
+    },
+    "/notificationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "Admin-only WhatsApp notification audit log."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role records managed strictly by existing admins."
+    }
+  }
+}

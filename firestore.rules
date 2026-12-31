@@ -1,0 +1,413 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackingCode(code) {
+      return code is string && code.size() >= 16 && code.size() <= 32 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'admin0707@example.com' && request.auth.token.firebase.sign_in_provider == 'password') ||
+        (request.auth.token.email == 'tateguruinteractive@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidPhotoIdList(ids, maxCount) {
+      return ids is list &&
+        ids.size() <= maxCount &&
+        (ids.size() == 0 || (ids[0] is string && isValidId(ids[0])));
+    }
+
+    function isValidStatus(status) {
+      return status in ['Received', 'Assessing', 'Quoted', 'Approved', 'Repairing', 'Ready', 'Delivered'];
+    }
+
+    function isValidServiceMethod(method) {
+      return method in ['Drop-off', 'Free collection', 'Home service', 'Shipping from abroad'];
+    }
+
+    function isValidQuoteDecision(decision) {
+      return decision in ['pending', 'approved', 'declined'];
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'businessName', 'phone', 'whatsapp', 'address', 'landmark',
+          'contactPerson', 'tagline', 'heroHeadline', 'heroSubheading',
+          'hours', 'internationalNote', 'warrantyNote', 'faq', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'businessName', 'phone', 'whatsapp', 'address', 'landmark',
+          'contactPerson', 'tagline', 'heroHeadline', 'heroSubheading',
+          'hours', 'internationalNote', 'warrantyNote', 'faq', 'updatedAt'
+        ]) &&
+        isValidString(data.businessName, 1, 120) &&
+        isValidString(data.phone, 5, 32) &&
+        isValidString(data.whatsapp, 5, 32) &&
+        isValidString(data.address, 3, 240) &&
+        isValidString(data.landmark, 0, 160) &&
+        isValidString(data.contactPerson, 0, 100) &&
+        isValidString(data.tagline, 1, 200) &&
+        isValidString(data.heroHeadline, 1, 160) &&
+        isValidString(data.heroSubheading, 1, 360) &&
+        isValidString(data.hours, 1, 240) &&
+        isValidString(data.internationalNote, 0, 600) &&
+        isValidString(data.warrantyNote, 0, 600) &&
+        data.faq is list &&
+        data.faq.size() <= 20 &&
+        (data.faq.size() == 0 || (
+          data.faq[0] is map &&
+          data.faq[0].keys().hasAll(['question', 'answer']) &&
+          data.faq[0].keys().hasOnly(['question', 'answer']) &&
+          isValidString(data.faq[0].question, 1, 240) &&
+          isValidString(data.faq[0].answer, 1, 1000)
+        )) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'name', 'slug', 'category', 'description', 'pricingType',
+          'fromPriceUsd', 'homeServiceAvailable', 'visible', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'slug', 'category', 'description', 'pricingType',
+          'fromPriceUsd', 'homeServiceAvailable', 'visible', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.name, 2, 100) &&
+        isValidString(data.slug, 2, 100) &&
+        data.slug.matches('^[a-z0-9-]+$') &&
+        isValidString(data.category, 2, 60) &&
+        isValidString(data.description, 5, 600) &&
+        data.pricingType in ['free_quote', 'from_price'] &&
+        (data.fromPriceUsd == null || (data.fromPriceUsd is number && data.fromPriceUsd >= 0 && data.fromPriceUsd <= 100000)) &&
+        data.homeServiceAvailable is bool &&
+        data.visible is bool &&
+        data.sortOrder is number &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'modelName', 'modelVersion', 'category', 'priceUsd', 'status',
+          'condition', 'description', 'photoIds', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'modelName', 'modelVersion', 'category', 'priceUsd', 'status',
+          'condition', 'description', 'photoIds', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.modelName, 2, 120) &&
+        isValidString(data.modelVersion, 0, 120) &&
+        isValidString(data.category, 2, 60) &&
+        data.priceUsd is number &&
+        data.priceUsd >= 0 &&
+        data.priceUsd <= 1000000 &&
+        data.status in ['Available', 'Reserved', 'Sold'] &&
+        isValidString(data.condition, 2, 80) &&
+        isValidString(data.description, 5, 2000) &&
+        isValidPhotoIdList(data.photoIds, 8) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPhoto(data) {
+      return data.keys().hasAll([
+          'dataUrl', 'mimeType', 'sizeBytes', 'ownerCollection',
+          'parentId', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dataUrl', 'mimeType', 'sizeBytes', 'ownerCollection',
+          'parentId', 'isPublic', 'createdAt'
+        ]) &&
+        isValidString(data.dataUrl, 20, 300000) &&
+        data.dataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$') &&
+        data.mimeType in ['image/jpeg', 'image/webp', 'image/png'] &&
+        data.sizeBytes is number &&
+        data.sizeBytes > 0 &&
+        data.sizeBytes <= 204800 &&
+        data.ownerCollection in ['products', 'repairRequests', 'sellOffers'] &&
+        isValidId(data.parentId) &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRepairRequest(data) {
+      return data.keys().hasAll([
+          'trackingCode', 'customerName', 'whatsappNumber', 'country',
+          'deviceType', 'brand', 'modelNumber', 'problemDescription',
+          'photoIds', 'preferredContact', 'serviceMethod', 'collectionAddress',
+          'status', 'quoteAmountUsd', 'quoteNote', 'quoteDecision',
+          'internalNotes', 'expectedDate', 'source', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'trackingCode', 'customerName', 'whatsappNumber', 'country',
+          'deviceType', 'brand', 'modelNumber', 'problemDescription',
+          'photoIds', 'preferredContact', 'serviceMethod', 'collectionAddress',
+          'status', 'quoteAmountUsd', 'quoteNote', 'quoteDecision',
+          'internalNotes', 'expectedDate', 'source', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidTrackingCode(data.trackingCode) &&
+        isValidString(data.customerName, 2, 120) &&
+        isValidString(data.whatsappNumber, 6, 32) &&
+        isValidString(data.country, 2, 80) &&
+        isValidString(data.deviceType, 2, 80) &&
+        isValidString(data.brand, 1, 80) &&
+        isValidString(data.modelNumber, 0, 100) &&
+        isValidString(data.problemDescription, 5, 2000) &&
+        isValidPhotoIdList(data.photoIds, 4) &&
+        data.preferredContact in ['WhatsApp', 'Call'] &&
+        isValidServiceMethod(data.serviceMethod) &&
+        isValidString(data.collectionAddress, 0, 300) &&
+        isValidStatus(data.status) &&
+        (data.quoteAmountUsd == null || (data.quoteAmountUsd is number && data.quoteAmountUsd >= 0 && data.quoteAmountUsd <= 1000000)) &&
+        isValidString(data.quoteNote, 0, 500) &&
+        isValidQuoteDecision(data.quoteDecision) &&
+        isValidString(data.internalNotes, 0, 2000) &&
+        isValidString(data.expectedDate, 0, 40) &&
+        data.source in ['web', 'walk_in'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTracking(data, code) {
+      return data.keys().hasAll([
+          'trackingCode', 'deviceType', 'brand', 'modelNumber',
+          'serviceMethod', 'status', 'quoteAmountUsd', 'quoteNote',
+          'quoteDecision', 'expectedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'trackingCode', 'deviceType', 'brand', 'modelNumber',
+          'serviceMethod', 'status', 'quoteAmountUsd', 'quoteNote',
+          'quoteDecision', 'expectedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.trackingCode == code &&
+        isValidTrackingCode(data.trackingCode) &&
+        isValidString(data.deviceType, 2, 80) &&
+        isValidString(data.brand, 1, 80) &&
+        isValidString(data.modelNumber, 0, 100) &&
+        isValidServiceMethod(data.serviceMethod) &&
+        isValidStatus(data.status) &&
+        (data.quoteAmountUsd == null || (data.quoteAmountUsd is number && data.quoteAmountUsd >= 0 && data.quoteAmountUsd <= 1000000)) &&
+        isValidString(data.quoteNote, 0, 500) &&
+        isValidQuoteDecision(data.quoteDecision) &&
+        isValidString(data.expectedDate, 0, 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSellOffer(data) {
+      return data.keys().hasAll([
+          'customerName', 'whatsappNumber', 'country', 'deviceType',
+          'brand', 'modelName', 'condition', 'askingPriceUsd',
+          'description', 'collectionAddress', 'preferredContact',
+          'photoIds', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerName', 'whatsappNumber', 'country', 'deviceType',
+          'brand', 'modelName', 'condition', 'askingPriceUsd',
+          'description', 'collectionAddress', 'preferredContact',
+          'photoIds', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.customerName, 2, 120) &&
+        isValidString(data.whatsappNumber, 6, 32) &&
+        isValidString(data.country, 2, 80) &&
+        isValidString(data.deviceType, 2, 80) &&
+        isValidString(data.brand, 1, 80) &&
+        isValidString(data.modelName, 1, 120) &&
+        isValidString(data.condition, 2, 80) &&
+        data.askingPriceUsd is number &&
+        data.askingPriceUsd >= 0 &&
+        data.askingPriceUsd <= 1000000 &&
+        isValidString(data.description, 5, 2000) &&
+        isValidString(data.collectionAddress, 3, 300) &&
+        data.preferredContact in ['WhatsApp', 'Call'] &&
+        isValidPhotoIdList(data.photoIds, 4) &&
+        data.status in ['New', 'Reviewed', 'Accepted', 'Declined'] &&
+        isValidString(data.adminNotes, 0, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationLog(data) {
+      return data.keys().hasAll([
+          'requestId', 'trackingCode', 'recipientNumber', 'channel',
+          'status', 'templateName', 'providerMessageId', 'errorMessage',
+          'sentByEmail', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requestId', 'trackingCode', 'recipientNumber', 'channel',
+          'status', 'templateName', 'providerMessageId', 'errorMessage',
+          'sentByEmail', 'createdAt'
+        ]) &&
+        isValidId(data.requestId) &&
+        isValidTrackingCode(data.trackingCode) &&
+        isValidString(data.recipientNumber, 6, 32) &&
+        data.channel in ['whatsapp_cloud_api', 'wa_me_manual'] &&
+        data.status in ['sent', 'failed', 'manual_link_opened'] &&
+        isValidString(data.templateName, 0, 120) &&
+        isValidString(data.providerMessageId, 0, 200) &&
+        isValidString(data.errorMessage, 0, 500) &&
+        isValidString(data.sentByEmail, 1, 120) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        isValidString(data.email, 3, 120) &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'public' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidSettings(incoming()) && isAdmin() && isValidId(settingId) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().visible == true || isAdmin());
+      allow list: if existing().visible == true || isAdmin();
+      allow create: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidService(incoming()) && isAdmin() && isValidId(serviceId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().status in ['Available', 'Reserved', 'Sold'] || isAdmin());
+      allow list: if existing().status in ['Available', 'Reserved', 'Sold'] || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidProduct(incoming()) && isAdmin() && isValidId(productId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /photos/{photoId} {
+      allow get: if isValidId(photoId) && ((existing().isPublic == true && existing().ownerCollection == 'products') || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(photoId) && isValidPhoto(incoming()) && incoming().createdAt == request.time && (
+        isAdmin() ||
+        (incoming().isPublic == false && incoming().ownerCollection in ['repairRequests', 'sellOffers'])
+      );
+      allow update: if isValidPhoto(incoming()) && isAdmin() && isValidId(photoId) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    match /repairRequests/{requestId} {
+      allow get: if isAdmin() && isValidId(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) && isValidRepairRequest(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          incoming().status == 'Received' &&
+          incoming().quoteDecision == 'pending' &&
+          incoming().quoteAmountUsd == null &&
+          incoming().quoteNote == '' &&
+          incoming().internalNotes == '' &&
+          incoming().expectedDate == '' &&
+          incoming().source == 'web' &&
+          existsAfter(/databases/$(database)/documents/tracking/$(incoming().trackingCode))
+        )
+      );
+      allow update: if isValidRepairRequest(incoming()) && isAdmin() && isValidId(requestId) && incoming().createdAt == existing().createdAt && incoming().trackingCode == existing().trackingCode && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    match /tracking/{trackingCode} {
+      allow get: if isValidTrackingCode(trackingCode);
+      allow list: if isAdmin();
+      allow create: if isValidTrackingCode(trackingCode) && isValidTracking(incoming(), trackingCode) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          incoming().status == 'Received' &&
+          incoming().quoteDecision == 'pending' &&
+          incoming().quoteAmountUsd == null &&
+          incoming().quoteNote == '' &&
+          incoming().expectedDate == ''
+        )
+      );
+      allow update: if isValidTracking(incoming(), trackingCode) && isValidTrackingCode(trackingCode) && incoming().createdAt == existing().createdAt && incoming().trackingCode == existing().trackingCode && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (
+          existing().status == 'Quoted' &&
+          existing().quoteDecision == 'pending' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quoteDecision', 'updatedAt']) &&
+          (
+            (incoming().quoteDecision == 'approved' && incoming().status == 'Approved') ||
+            (incoming().quoteDecision == 'declined' && incoming().status == 'Quoted')
+          )
+        )
+      );
+      allow delete: if isAdmin() && isValidTrackingCode(trackingCode);
+    }
+
+    match /sellOffers/{offerId} {
+      allow get: if isAdmin() && isValidId(offerId);
+      allow list: if isAdmin();
+      allow create: if isValidId(offerId) && isValidSellOffer(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (incoming().status == 'New' && incoming().adminNotes == '')
+      );
+      allow update: if isValidSellOffer(incoming()) && isAdmin() && isValidId(offerId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(offerId);
+    }
+
+    match /notificationLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidNotificationLog(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isAdmin() && isValidId(uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidAdminUser(incoming()) && isAdmin() && isValidId(uid) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}

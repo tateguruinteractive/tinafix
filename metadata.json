@@ -1,0 +1,8 @@
+{
+  "name": "Tinafix Electronics & Electricals",
+  "description": "Electronics repair, solar installations, and trusted pre-owned devices in Masvingo, Zimbabwe. Free assessment, free collection, home service, and international repairs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
